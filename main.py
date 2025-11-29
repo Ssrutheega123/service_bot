@@ -29,7 +29,7 @@ def chat(request:MessageRequest):
     graph = get_graph()
     # Convert string message to list of HumanMessage objects
     messages = [HumanMessage(content=request.message)]
-    response=graph.invoke({"messages":messages})
+    response=graph.invoke({"messages":request.message})
     messages = response["messages"]
     classification = messages[-2].content if len(messages) >= 2 else None
     final_response = messages[-1].content
