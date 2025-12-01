@@ -1,6 +1,6 @@
 langchain
 langgraph
-ipykernel-to access virtual environment in ipynb file this is needed
+ipykernel
 langchain-groq
 python-dotenv
 langchain-tavily
