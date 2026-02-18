@@ -29,16 +29,48 @@ async def get_index():
 
 
 @app.post("/chat")
-async def chat(request:MessageRequest):
-    graph = get_graph()
-    thread_id = "default_user"
-    await save_message(thread_id,"user",request.message)
-    # Convert string message to list of HumanMessage objects
-    messages = [HumanMessage(content=request.message)]
-    response=graph.invoke({"messages":[HumanMessage(content=request.message)]})
-    await save_message(thread_id,"assistant",response["messages"][-1].content)
-    return {"response": response["messages"][-1].content}
+async def chat(request: MessageRequest):
+    try:
+        graph = get_graph()
+        # In a real app, you might generate a unique ID per user session
+        thread_id = "user_session_001" 
+        
+        # 1. Save the incoming user message to MongoDB
+        await save_message(thread_id, "user", request.message)
+        
+        # 2. Invoke the graph 
+        # We pass the input as a list of HumanMessages to match your State definition
+        response = graph.invoke({"messages": [HumanMessage(content=request.message)]})
+        
+        # 3. Extract the full message history from the response
+        output_messages = response["messages"]
+        
+        # The final AI response is always the last message
+        final_bot_text = output_messages[-1].content
+        
+        # The classification (e.g., "billing_node") is usually the 
+        # message immediately before the final response in your architecture
+        classification = "General"
+        if len(output_messages) >= 2:
+            # This captures the output from the interface_node/router
+            classification = output_messages[-2].content 
 
+        # 4. Save the bot's response WITH the classification to MongoDB
+        await save_message(
+            thread_id=thread_id,
+            role="assistant",
+            content=final_bot_text,
+            classification=classification
+        )
+        
+        return {
+            "classification": classification,
+            "response": final_bot_text
+        }
+        
+    except Exception as e:
+        print(f"Error in chat endpoint: {e}")
+        raise HTTPException(status_code=500, detail="Internal Server Error")
 if __name__=="__main__":
     import uvicorn
     uvicorn.run(app,host="0.0.0.0",port=8080,reload=True)
